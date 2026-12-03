@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<!-- saved from url=(0084)file:///C:/Users/cpar/OneDrive%20-%20Utlendingsdirektoratet/Skrivebord/julehjul.html -->
+<html lang="no"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎄 Julekalender Lykkehjul</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Segoe UI,sans-serif;
+    background:linear-gradient(135deg,#0b3d0b,#8b0000);
+    color:white;
+    text-align:center;
+    min-height:100vh;
+}
+
+h1{
+    margin:20px 0;
+    color:#ffd700;
+}
+
+.container{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:30px;
+    padding:20px;
+}
+
+.wheel-container{
+    position:relative;
+}
+
+canvas{
+    background:white;
+    border-radius:50%;
+    box-shadow:0 0 20px rgba(255,255,255,.3);
+}
+
+.pointer{
+    position:absolute;
+    left:50%;
+    top:-5px;
+    transform:translateX(-50%);
+    width:0;
+    height:0;
+    border-left:20px solid transparent;
+    border-right:20px solid transparent;
+    border-top:45px solid gold;
+    z-index:5;
+}
+
+.panel{
+    background:rgba(255,255,255,0.12);
+    padding:20px;
+    border-radius:15px;
+    width:320px;
+}
+
+input{
+    width:200px;
+    padding:10px;
+    border:none;
+    border-radius:6px;
+}
+
+button{
+    padding:10px 15px;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+    font-weight:bold;
+}
+
+.add-btn{
+    background:#228B22;
+    color:white;
+}
+
+.spin-btn{
+    margin-top:20px;
+    background:#c62828;
+    color:white;
+    font-size:18px;
+}
+
+.remove-btn{
+    float:right;
+    background:#a00000;
+    color:white;
+    padding:4px 8px;
+    font-size:12px;
+}
+
+ul{
+    list-style:none;
+    padding:0;
+    text-align:left;
+}
+
+li{
+    background:rgba(255,255,255,.1);
+    margin:5px 0;
+    padding:8px;
+    border-radius:6px;
+}
+
+#winner{
+    margin-top:20px;
+    font-size:28px;
+    color:gold;
+    min-height:40px;
+}
+
+.confetti{
+    position:fixed;
+    width:10px;
+    height:10px;
+    top:-20px;
+    z-index:1000;
+}
+
+@keyframes fall{
+    to{
+        transform:translateY(110vh) rotate(720deg);
+    }
+}
+</style>
+</head>
+<body>
+
+<h1>🎄 Julekalender Lykkehjul 🎁</h1>
+
+<div class="container">
+
+    <div>
+        <div class="wheel-container">
+            <div class="pointer"></div>
+            <canvas id="wheel" width="500" height="500"></canvas>
+        </div>
+
+        <div id="winner">🎁 Vinner: CPAR</div>
+
+        <button class="spin-btn" id="spinBtn">
+            🎡 Trekk vinner
+        </button>
+    </div>
+
+    <div class="panel">
+
+        <h2>Deltakere</h2>
+
+        <input type="text" id="nameInput" placeholder="Skriv navn">
+
+        <button class="add-btn" id="addBtn">
+            Legg til
+        </button>
+
+        <ul id="participantList"><li><span>CPAR</span><button class="remove-btn">Fjern</button></li><li><span>SUKO</span><button class="remove-btn">Fjern</button></li><li><span>CAT</span><button class="remove-btn">Fjern</button></li><li><span>ANTHO</span><button class="remove-btn">Fjern</button></li><li><span>LISGU</span><button class="remove-btn">Fjern</button></li><li><span>HBJ</span><button class="remove-btn">Fjern</button></li><li><span>AIKU</span><button class="remove-btn">Fjern</button></li><li><span>MAHBR</span><button class="remove-btn">Fjern</button></li></ul>
+
+    </div>
+
+</div>
+
+<script>
+
+const STORAGE_KEY = "julehjulDeltakere";
+
+let participants =
+JSON.parse(localStorage.getItem(STORAGE_KEY))
+||
+[
+    "Nissefar",
+    "Nissemor",
+    "Rudolf"
+];
+
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+
+let rotation = 0;
+let spinning = false;
+
+function saveParticipants(){
+    localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(participants)
+    );
+}
+
+function renderParticipants(){
+
+    const list =
+    document.getElementById("participantList");
+
+    list.innerHTML = "";
+
+    participants.forEach((name,index)=>{
+
+        const li =
+        document.createElement("li");
+
+        const span =
+        document.createElement("span");
+
+        span.textContent = name;
+
+        const btn =
+        document.createElement("button");
+
+        btn.textContent = "Fjern";
+        btn.className = "remove-btn";
+
+        btn.onclick = function(){
+
+            participants.splice(index,1);
+
+            saveParticipants();
+            renderParticipants();
+            drawWheel();
+        };
+
+        li.appendChild(span);
+        li.appendChild(btn);
+
+        list.appendChild(li);
+    });
+}
+
+function addParticipant(){
+
+    const input =
+    document.getElementById("nameInput");
+
+    const name =
+    input.value.trim();
+
+    if(name === "") return;
+
+    participants.push(name);
+
+    saveParticipants();
+
+    input.value = "";
+
+    renderParticipants();
+    drawWheel();
+}
+
+function drawWheel(){
+
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    if(participants.length === 0){
+
+        ctx.fillStyle = "#000";
+        ctx.font = "24px Arial";
+        ctx.fillText(
+            "Ingen deltakere",
+            160,
+            250
+        );
+
+        return;
+    }
+
+    const centerX = 250;
+    const centerY = 250;
+    const radius = 230;
+
+    const slice =
+    (Math.PI * 2) /
+    participants.length;
+
+    const colors = [
+        "#c62828",
+        "#2e7d32",
+        "#1565c0",
+        "#f57c00",
+        "#6a1b9a",
+        "#00838f"
+    ];
+
+    participants.forEach((name,index)=>{
+
+        const start =
+        rotation +
+        index * slice;
+
+        const end =
+        start + slice;
+
+        ctx.beginPath();
+        ctx.moveTo(centerX,centerY);
+        ctx.arc(
+            centerX,
+            centerY,
+            radius,
+            start,
+            end
+        );
+
+        ctx.fillStyle =
+        colors[index % colors.length];
+
+        ctx.fill();
+
+        ctx.save();
+
+        ctx.translate(
+            centerX,
+            centerY
+        );
+
+        ctx.rotate(start + slice/2);
+
+        ctx.fillStyle = "white";
+        ctx.font = "bold 16px Arial";
+        ctx.textAlign = "right";
+
+        ctx.fillText(
+            name,
+            radius - 15,
+            5
+        );
+
+        ctx.restore();
+    });
+}
+
+function playBeep(freq,duration){
+
+    try{
+
+        const AudioCtx =
+        window.AudioContext ||
+        window.webkitAudioContext;
+
+        const audio =
+        new AudioCtx();
+
+        const osc =
+        audio.createOscillator();
+
+        const gain =
+        audio.createGain();
+
+        osc.connect(gain);
+        gain.connect(audio.destination);
+
+        osc.frequency.value = freq;
+
+        gain.gain.value = 0.05;
+
+        osc.start();
+
+        osc.stop(
+            audio.currentTime +
+            duration
+        );
+
+    }catch(e){}
+}
+
+function confetti(){
+
+    const colors = [
+        "#ff0000",
+        "#00ff00",
+        "#ffff00",
+        "#00ffff",
+        "#ffffff"
+    ];
+
+    for(let i=0;i<150;i++){
+
+        const piece =
+        document.createElement("div");
+
+        piece.className = "confetti";
+
+        piece.style.left =
+        Math.random()*100 + "vw";
+
+        piece.style.background =
+        colors[
+            Math.floor(
+                Math.random()*colors.length
+            )
+        ];
+
+        piece.style.animation =
+        `fall ${2 + Math.random()*3}s linear forwards`;
+
+        document.body.appendChild(piece);
+
+        setTimeout(()=>{
+            piece.remove();
+        },5000);
+    }
+}
+
+function spinWheel(){
+
+    if(spinning) return;
+
+    if(participants.length < 2){
+
+        alert(
+            "Legg inn minst to deltakere."
+        );
+
+        return;
+    }
+
+    spinning = true;
+
+    document.getElementById(
+        "winner"
+    ).textContent = "";
+
+    const extraSpins =
+    5 + Math.random()*5;
+
+    const target =
+    rotation +
+    (Math.PI*2*extraSpins);
+
+    const startRotation = rotation;
+
+    const duration = 5000;
+
+    const startTime =
+    performance.now();
+
+    function animate(now){
+
+        const elapsed =
+        now - startTime;
+
+        const t =
+        Math.min(
+            elapsed / duration,
+            1
+        );
+
+        const eased =
+        1 - Math.pow(1-t,3);
+
+        rotation =
+        startRotation +
+        (target-startRotation)
+        * eased;
+
+        drawWheel();
+
+        if(t < 1){
+
+            requestAnimationFrame(
+                animate
+            );
+
+        }else{
+
+            finishSpin();
+        }
+    }
+
+    playBeep(600,0.08);
+
+    requestAnimationFrame(
+        animate
+    );
+}
+
+function finishSpin(){
+
+    const slice =
+    (Math.PI*2) /
+    participants.length;
+
+    let angle =
+    (
+        (Math.PI * 1.5)
+        - rotation
+    ) %
+    (Math.PI*2);
+
+    if(angle < 0)
+        angle += Math.PI*2;
+
+    const winnerIndex =
+    Math.floor(angle / slice);
+
+    const winner =
+    participants[winnerIndex];
+
+    document.getElementById(
+        "winner"
+    ).textContent =
+    "🎁 Vinner: " + winner;
+
+    playBeep(800,0.15);
+
+    setTimeout(()=>{
+        playBeep(1000,0.15);
+    },150);
+
+    setTimeout(()=>{
+        playBeep(1200,0.15);
+    },300);
+
+    confetti();
+
+    spinning = false;
+}
+
+document
+.getElementById("addBtn")
+.addEventListener(
+    "click",
+    addParticipant
+);
+
+document
+.getElementById("spinBtn")
+.addEventListener(
+    "click",
+    spinWheel
+);
+
+document
+.getElementById("nameInput")
+.addEventListener(
+    "keypress",
+    function(e){
+
+        if(e.key === "Enter"){
+            addParticipant();
+        }
+    }
+);
+
+renderParticipants();
+drawWheel();
+
+</script>
+
+
+
+</body></html>
